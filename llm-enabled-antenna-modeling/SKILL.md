@@ -1,6 +1,6 @@
 ---
 name: llm-enabled-antenna-modeling
-description: "Use this skill when an antenna engineer asks ChatGPT or a coding agent to convert antenna requirements, paper excerpts, figures, parameter tables, or geometry notes into simulator-ready CST/HFSS workflows. It provides an independent LLM-guided antenna modeling workflow for detecting available simulator backends, producing parameters, materials, solids, dimensions, CST VBA macros, HFSS/PyAEDT scripts, boolean operations, validation reports, simulator project creation, and parameter updates."
+description: "Use this skill when an antenna engineer asks ChatGPT or a coding agent to convert antenna requirements, paper excerpts, figures, parameter tables, or geometry notes into simulator-ready CST/HFSS workflows. It provides an independent LLM-guided antenna modeling workflow for detecting available simulator backends, producing parameters, materials, solids, dimensions, CST VBA macros, HFSS/PyAEDT scripts, boolean operations, feed ports and simulation setup, result templates, validation reports, simulator project creation, and parameter updates."
 ---
 
 # LLM-Enabled Antenna Modeling
@@ -56,16 +56,17 @@ Unless the user asks for a single artifact, produce a staged modeling package:
 7. `model_3d`: `model_3d.bas` for CST or `model_3d.py` for HFSS; code for 3D solids only.
 8. `model_2d`: `model_2d.bas` for CST or `model_2d.py` for HFSS; code for 2.5D profiles only, when needed.
 9. `boolean`: `boolean.bas` for CST or `boolean.py` for HFSS; code for union/subtract/intersect only.
-10. `parameter_update`: `parameter_update.bas` for CST or `parameter_update.py` for HFSS; only when the user requests tuning or revised dimensions.
+10. `simulation_setup`: `simulation_setup.bas` for CST or `simulation_setup.py` for HFSS; feed port(s), frequency range, boundaries/air region, monitors or infinite sphere, and solver setup/sweep. For HFSS, include the S-parameter, VSWR, and impedance reports here. Also `result_templates.bas` (CST post-processing macro) or `result_templates.py` (HFSS far-field reports) for gain, efficiency, and any requested results. Run `result_templates` only after the solve. Skip only when the user asks for geometry only.
+11. `parameter_update`: `parameter_update.bas` for CST or `parameter_update.py` for HFSS; only when the user requests tuning or revised dimensions.
 
 Optional execution deliverables:
 
-- `cst_project`: `antenna.cst`; requires selected CST artifacts `parameters.bas`, `materials.bas`, `model_3d.bas`, optional `model_2d.bas`, and `boolean.bas`.
-- `hfss_project`: `antenna.aedt`; requires selected HFSS artifacts `parameters.py`, `model_3d.py`, optional `model_2d.py`, and `boolean.py`.
+- `cst_project`: `antenna.cst`; requires selected CST artifacts `parameters.bas`, `materials.bas`, `model_3d.bas`, optional `model_2d.bas`, `boolean.bas`, then `simulation_setup.bas` when generated. Run `result_templates.bas` after solving, not during the build.
+- `hfss_project`: `antenna.aedt`; requires selected HFSS artifacts `parameters.py`, `model_3d.py`, optional `model_2d.py`, `boolean.py`, then `simulation_setup.py` when generated. Run `result_templates.py` after solving, not during the build.
 - `cst_update`: `antenna_updated.cst`; requires `antenna.cst` plus `parameter_update.bas`.
 - `hfss_update`: `antenna_updated.aedt`; requires `antenna.aedt` plus `parameter_update.py`.
 
-Keep artifacts separated. Do not mix boolean operations into model generation. Do not include simulation setup, ports, boundaries, monitors, sweeps, optimization, or results unless the user explicitly asks for those and provides enough context.
+Keep artifacts separated. Do not mix boolean operations into model generation. Keep ports, boundaries, monitors, solver setup, sweeps, and result templates out of the geometry artifacts. They belong only in `simulation_setup`, which runs after `boolean`, and `result_templates`, which runs after the solve. Do not add optimization unless the user asks for it.
 
 When a writable workspace is available, prefer one artifact per file using the filenames above. If inline output is more appropriate or the user asks for it, present one artifact per clearly labeled section or code block.
 
@@ -76,5 +77,7 @@ When a writable workspace is available, prefer one artifact per file using the f
 - For unspecified conductors, use the backend convention unless the user or material context provides a specific conductor: CST defaults to `Copper (pure)`; HFSS may use `pec`.
 - Treat voids, slots, and cutouts as `Vacuum`/`vacuum` solids that are later subtracted.
 - Feeds should slightly overlap the fed element instead of merely touching.
+- Choose the port type from the feed: a waveguide/wave port on the substrate edge for edge-fed microstrip or CPW lines, or a discrete/lumped port between the signal and reference conductors for probe, gap, and monopole/dipole feeds. Default to 50 ohm. Express port coordinates with existing parameters.
+- Take the frequency range from the description. If only a center frequency is given, use about 0.5x to 1.5x of it and state that assumption.
 - Generated code is a draft for engineering review and simulator validation, not a verified antenna design.
 - If asked to run CST/HFSS or produce measured performance, do so only when the selected simulator backend is available and the agent can execute the simulator workflow in the current environment; otherwise exit the agent loop and explain the missing backend or execution capability.

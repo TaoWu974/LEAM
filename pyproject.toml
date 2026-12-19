@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "leam"
-version = "0.3.0"
+version = "0.4.0"
 description = "Research toolkit for LLM-enabled antenna modeling with CST and HFSS"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
@@ -71,6 +71,7 @@ where = ["src"]
 leam = [
   "backends/cst/prompts/*.md",
   "backends/cst/resources/*.md",
+  "backends/cst/resources/*.bas",
   "backends/hfss/prompts/*.md",
   "backends/hfss/resources/*.md",
   "resources/*.json",

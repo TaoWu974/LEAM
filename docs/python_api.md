@@ -132,6 +132,7 @@ Main CST classes:
 - `Model3DGenerator`
 - `Model2DGenerator`
 - `BooleanOperationsGenerator`
+- `SimulationSetupGenerator`
 - `CstRunner`
 
 Typical methods:
@@ -144,6 +145,7 @@ Typical methods:
 - `generate_dimensions(...)`
 - `generate_model(...)`
 - `generate_operations(...)`
+- `generate_setup(...)`
 
 Minimal CST example:
 
@@ -206,6 +208,7 @@ Main HFSS classes:
 - `Model3DGenerator`
 - `Model2DGenerator`
 - `BooleanOperationsGenerator`
+- `SimulationSetupGenerator`
 - `HfssRunner`
 
 Typical methods:
@@ -218,6 +221,7 @@ Typical methods:
 - `generate_dimensions(...)`
 - `generate_model(...)`
 - `generate_operations(...)`
+- `generate_setup(...)`
 
 Minimal HFSS example:
 
@@ -279,6 +283,10 @@ Typical filenames:
 - `model_2d.py`
 - `boolean.bas`
 - `boolean.py`
+- `simulation_setup.bas`
+- `simulation_setup.py`
+- `result_templates.bas`
+- `result_templates.py`
 - `parameter_update.bas`
 - `parameter_update.py`
 

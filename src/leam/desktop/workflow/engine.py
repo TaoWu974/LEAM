@@ -96,6 +96,11 @@ class WorkflowEngine:
         settings["enable_parameter_update"] = bool(
             settings.get("enable_parameter_update", False)
         )
+        # Sessions saved before the port/result setup step existed keep their
+        # geometry-only pipeline unless the user opts in.
+        settings["enable_simulation_setup"] = bool(
+            settings.get("enable_simulation_setup", False)
+        )
         settings.pop("enable_cst", None)
         settings.pop("execution_project_path", None)
         settings.pop("overwrite_execution_project", None)
@@ -125,6 +130,7 @@ class WorkflowEngine:
                 "backend": "cst",
                 "enable_execution": True,
                 "enable_parameter_update": False,
+                "enable_simulation_setup": True,
             }
         )
         self.refresh_session(session)
@@ -297,6 +303,9 @@ class WorkflowEngine:
         enable_parameter_update = bool(
             input_state.settings.get("enable_parameter_update", False)
         )
+        enable_simulation_setup = bool(
+            input_state.settings.get("enable_simulation_setup", False)
+        )
 
         def prompt_path(filename: str) -> str:
             return _prompt_path_for_backend(backend, filename)
@@ -308,6 +317,13 @@ class WorkflowEngine:
         materials_script_label = "materials_bas" if backend == "cst" else "materials_json"
         model_3d_label = "model_3d_bas" if backend == "cst" else "model_3d_py"
         model_2d_label = "model_2d_bas" if backend == "cst" else "model_2d_py"
+        boolean_label = "boolean_bas" if backend == "cst" else "boolean_py"
+        setup_label = (
+            "simulation_setup_bas" if backend == "cst" else "simulation_setup_py"
+        )
+        templates_label = (
+            "result_templates_bas" if backend == "cst" else "result_templates_py"
+        )
 
         definitions = [
             WorkflowStepDefinition(
@@ -498,6 +514,35 @@ class WorkflowEngine:
             )
         )
 
+        if enable_simulation_setup:
+            definitions.append(
+                WorkflowStepDefinition(
+                    id="simulation_setup",
+                    title="Port & Result Setup",
+                    step_type="simulation_setup",
+                    system_files=[
+                        prompt_path("simulation_setup_prompt.md"),
+                        resource_path("simulation_setup.md"),
+                    ],
+                    upstream_step_ids=[
+                        "parameters",
+                        "solids",
+                        "dimensions",
+                        "boolean",
+                    ],
+                    default_selected_outputs={
+                        "parameters": [
+                            parameter_script_label
+                            if backend == "cst"
+                            else "parameters_json"
+                        ],
+                        "solids": ["solids_json"],
+                        "dimensions": ["dimensions_json"],
+                        "boolean": [boolean_label],
+                    },
+                )
+            )
+
         if enable_execution and backend == "cst":
             cst_upstream = ["parameters", "materials", "model_3d", "boolean"]
             cst_defaults = {
@@ -509,6 +554,9 @@ class WorkflowEngine:
             if enable_25d:
                 cst_upstream.insert(3, "model_2d")
                 cst_defaults["model_2d"] = ["model_2d_bas"]
+            if enable_simulation_setup:
+                cst_upstream.append("simulation_setup")
+                cst_defaults["simulation_setup"] = [setup_label, templates_label]
             definitions.append(
                 WorkflowStepDefinition(
                     id="cst_project",
@@ -530,6 +578,9 @@ class WorkflowEngine:
             if enable_25d:
                 hfss_upstream.insert(3, "model_2d")
                 hfss_defaults["model_2d"] = ["model_2d_py"]
+            if enable_simulation_setup:
+                hfss_upstream.append("simulation_setup")
+                hfss_defaults["simulation_setup"] = [setup_label, templates_label]
             definitions.append(
                 WorkflowStepDefinition(
                     id="hfss_project",

@@ -132,6 +132,10 @@ $env:LEAM_ALLOW_UNSAFE_EXECUTION=1
 Keep execution enabled only when you trust the prompts, attachments, and
 generated artifacts involved in the run.
 
+The checks LEAM applies to HFSS scripts catch common mistakes. They are not a
+security sandbox, and CST VBA is not checked at all. Review generated code
+before you run it.
+
 ## Advanced Setup
 
 Most users can skip this section.

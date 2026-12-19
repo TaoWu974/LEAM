@@ -332,6 +332,7 @@ The common steps are:
 6. `3D Model`
 7. `2.5D Model` if enabled
 8. `Boolean Operations`
+9. `Port & Result Setup` if enabled (on by default for new workspaces)
 
 If execution is enabled, you may also see:
 
@@ -361,6 +362,8 @@ For a first project, use this simple order:
 7. Run `Dimensions`
 8. Run `3D Model`
 9. Run `Boolean Operations`
+10. Run `Port & Result Setup` to add the feed port, boundaries, and solver
+    settings, plus the result templates to run after solving
 
 This usually gives you a complete generation-only workflow without touching
 local simulator execution.
@@ -421,6 +424,10 @@ Important:
   or set `LEAM_ALLOW_UNSAFE_EXECUTION=1`
 - only keep it enabled when you trust the prompts, attachments, and generated output
 
+The checks LEAM applies to HFSS scripts catch common mistakes. They are not a
+security sandbox, and CST VBA is not checked at all. Review generated code
+before you run it.
+
 ## Where To Find The Generated Results
 
 LEAM stores outputs inside your workspace folder.
@@ -433,6 +440,8 @@ Typical files include:
 - `dimensions.json`
 - `model_3d.bas` or `model_3d.py`
 - `boolean.bas` or `boolean.py`
+- `simulation_setup.bas` or `simulation_setup.py`
+- `result_templates.bas` or `result_templates.py`
 - simulator project outputs if execution is enabled
 
 These files are usually stored under step-specific folders inside `artifacts`.

@@ -13,7 +13,8 @@ Use this pipeline unless the user asks for only one artifact:
 7. **3D Model**: generate CST VBA or HFSS PyAEDT code for Type=`3D` solids only.
 8. **2.5D Model**: generate code for Type=`2.5D` profiles only.
 9. **Boolean Operations**: generate only unite/subtract/intersect/imprint operations.
-10. **Parameter Update**: optional tuning artifact for existing variables.
+10. **Port & Result Setup**: generate the feed port(s), frequency range, boundaries/air region, monitors/infinite sphere, solver setup/sweep, and, separately, the result templates. Runs on the finished geometry.
+11. **Parameter Update**: optional tuning artifact for existing variables.
 
 ## Workflow Selection
 
@@ -45,6 +46,7 @@ For 2.5D solids, include the planar profile and extrusion/rotation data in `dime
 - Dimensions feed 3D/2.5D code and boolean code.
 - 3D and 2.5D code create solids but must not perform boolean operations.
 - Boolean code operates only on already-created solids.
+- Port & result setup uses the final solid names after booleans and never edits geometry. Its only new objects are port sheets and the HFSS air region.
 
 Default upstream artifact selection:
 
@@ -53,8 +55,9 @@ Default upstream artifact selection:
 - `3D Model` consumes `dimensions.json`, the backend parameter artifact, and the backend material artifact: `materials.bas` for CST or `materials.json` for HFSS.
 - `2.5D Model` consumes the same inputs as `3D Model` plus the generated `model_3d` script.
 - `Boolean Operations` consumes the backend parameter artifact, `dimensions.json`, `model_3d`, and `model_2d` when 2.5D is enabled.
-- `CST Project` consumes `parameters.bas`, `materials.bas`, `model_3d.bas`, optional `model_2d.bas`, and `boolean.bas`.
-- `HFSS Project` consumes `parameters.py`, `model_3d.py`, optional `model_2d.py`, and `boolean.py`.
+- `Port & Result Setup` consumes the backend parameter artifact (`parameters.bas` for CST, `parameters.json` for HFSS), `solids.json`, `dimensions.json`, and the boolean artifact.
+- `CST Project` consumes `parameters.bas`, `materials.bas`, `model_3d.bas`, optional `model_2d.bas`, `boolean.bas`, then `simulation_setup.bas`. `result_templates.bas` runs after the solve.
+- `HFSS Project` consumes `parameters.py`, `model_3d.py`, optional `model_2d.py`, `boolean.py`, then `simulation_setup.py`. `result_templates.py` runs after the solve.
 - `Parameter Update` consumes `dimensions.json` and the backend parameter artifact.
 - `CST Update` consumes `antenna.cst` and `parameter_update.bas`; `HFSS Update` consumes `antenna.aedt` and `parameter_update.py`.
 
@@ -68,7 +71,7 @@ Use assumptions only when the user does not provide explicit facts:
 - Slots/cutouts are modeled as vacuum tool solids, then subtracted.
 - Thin metal patches/grounds/feeds should still have a finite thickness parameter.
 - A feed should penetrate or overlap the radiator by a small amount to ensure contact.
-- Do not add air boxes, ports, boundaries, monitors, or solver setup in geometry artifacts.
+- Do not add air boxes, ports, boundaries, monitors, or solver setup in geometry artifacts; put them in the Port & Result Setup step.
 
 ## Review Loop
 

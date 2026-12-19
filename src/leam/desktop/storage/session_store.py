@@ -66,6 +66,12 @@ ARTIFACT_LABELS_BY_STEP = {
         "boolean.py": "boolean_py",
         "boolean_ops.py": "boolean_py",
     },
+    "simulation_setup": {
+        "simulation_setup.bas": "simulation_setup_bas",
+        "simulation_setup.py": "simulation_setup_py",
+        "result_templates.bas": "result_templates_bas",
+        "result_templates.py": "result_templates_py",
+    },
     "parameter_update": {
         "parameter_update.bas": "parameter_update_bas",
         "parameter_update.py": "parameter_update_py",
@@ -231,6 +237,9 @@ class DesktopSessionStore:
             or session.steps.get("cst_update", WorkflowStepState()).artifact_ids
             or session.steps.get("hfss_update", WorkflowStepState()).artifact_ids
         )
+        enable_simulation_setup = bool(
+            session.steps.get("simulation_setup", WorkflowStepState()).artifact_ids
+        )
         if "initial_solids" in session.steps and session.steps["initial_solids"].artifact_ids:
             session.template = "weak_description"
 
@@ -242,6 +251,7 @@ class DesktopSessionStore:
                 "backend": backend,
                 "enable_execution": True,
                 "enable_parameter_update": enable_parameter_update,
+                "enable_simulation_setup": enable_simulation_setup,
             }
         )
         session.flags["has_25d"] = has_25d

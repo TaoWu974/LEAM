@@ -222,7 +222,60 @@ class DesktopWorkflowTests(unittest.TestCase):
             definition.id
             for definition in self.engine.get_visible_step_definitions(self.session)
         ]
+        self.assertNotIn("cst_project", visible_ids)
+
+        self.session.steps["simulation_setup"].status = "success"
+        visible_ids = [
+            definition.id
+            for definition in self.engine.get_visible_step_definitions(self.session)
+        ]
         self.assertIn("cst_project", visible_ids)
+
+    def test_new_sessions_include_port_and_result_setup_before_project(self):
+        step_ids = [
+            definition.id
+            for definition in self.engine.get_step_definitions(self.session)
+        ]
+        self.assertTrue(
+            self.session.steps["input"].settings["enable_simulation_setup"]
+        )
+        self.assertLess(step_ids.index("boolean"), step_ids.index("simulation_setup"))
+        self.assertLess(
+            step_ids.index("simulation_setup"), step_ids.index("cst_project")
+        )
+        setup = self.engine.get_step_definition(self.session, "simulation_setup")
+        self.assertEqual(
+            setup.upstream_step_ids,
+            ["parameters", "solids", "dimensions", "boolean"],
+        )
+        self.assertEqual(setup.default_selected_outputs["boolean"], ["boolean_bas"])
+        project = self.engine.get_step_definition(self.session, "cst_project")
+        self.assertEqual(
+            project.default_selected_outputs["simulation_setup"],
+            ["simulation_setup_bas", "result_templates_bas"],
+        )
+
+    def test_hfss_port_and_result_setup_uses_python_artifacts(self):
+        self.session.steps["input"].settings["backend"] = "hfss"
+        setup = self.engine.get_step_definition(self.session, "simulation_setup")
+        self.assertEqual(setup.default_selected_outputs["boolean"], ["boolean_py"])
+        self.assertTrue(setup.system_files[0].endswith("simulation_setup_prompt.md"))
+        project = self.engine.get_step_definition(self.session, "hfss_project")
+        self.assertEqual(project.upstream_step_ids[-1], "simulation_setup")
+        self.assertEqual(
+            project.default_selected_outputs["simulation_setup"],
+            ["simulation_setup_py", "result_templates_py"],
+        )
+
+    def test_legacy_sessions_keep_geometry_only_pipeline(self):
+        self.session.steps["input"].settings.pop("enable_simulation_setup")
+        step_ids = [
+            definition.id
+            for definition in self.engine.get_step_definitions(self.session)
+        ]
+        self.assertNotIn("simulation_setup", step_ids)
+        project = self.engine.get_step_definition(self.session, "cst_project")
+        self.assertNotIn("simulation_setup", project.upstream_step_ids)
 
     def test_blocker_reports_first_missing_upstream_step(self):
         blocker = self.engine.get_step_blocker(self.session, "parameters")

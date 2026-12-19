@@ -114,6 +114,10 @@ STEP_SUMMARIES = {
     "model_3d": "Generate the 3D simulator model script from parameters, dimensions, and materials.",
     "model_2d": "Generate the 2.5D simulator model script when the solids output contains 2.5D geometry.",
     "boolean": "Generate simulator boolean operations that combine and subtract model pieces.",
+    "simulation_setup": (
+        "Generate the feed port(s), boundaries, frequency range, solver setup, "
+        "and result templates for the built geometry."
+    ),
     "cst_project": "Build and optionally execute the CST project from the generated macros.",
     "hfss_project": "Build and optionally execute the HFSS project from the generated Python artifacts.",
     "parameter_update": "Generate a follow-up parameter update artifact after the first model pass.",
@@ -1022,6 +1026,10 @@ class MainWindow(QMainWindow):
             "Enable Simulator Execution",
             self.workflow_config_edit_page,
         )
+        self.enable_setup_checkbox = QCheckBox(
+            "Port & Result Setup",
+            self.workflow_config_edit_page,
+        )
         self.enable_update_checkbox = QCheckBox(
             "Parameter Update",
             self.workflow_config_edit_page,
@@ -1036,6 +1044,7 @@ class MainWindow(QMainWindow):
         workflow_edit_layout.addWidget(self.backend_combo)
         workflow_edit_layout.addWidget(self.enable_3d_checkbox)
         workflow_edit_layout.addWidget(self.enable_25d_checkbox)
+        workflow_edit_layout.addWidget(self.enable_setup_checkbox)
         workflow_edit_layout.addWidget(self.enable_execution_checkbox)
         workflow_edit_layout.addWidget(self.enable_update_checkbox)
         workflow_edit_layout.addWidget(self.workflow_warning_label)
@@ -1128,6 +1137,7 @@ class MainWindow(QMainWindow):
         )
         self.backend_combo.currentIndexChanged.connect(self._on_workflow_config_changed)
         self.enable_25d_checkbox.toggled.connect(self._on_workflow_config_changed)
+        self.enable_setup_checkbox.toggled.connect(self._on_workflow_config_changed)
         self.enable_execution_checkbox.toggled.connect(self._on_workflow_config_changed)
         self.enable_update_checkbox.toggled.connect(self._on_workflow_config_changed)
 
@@ -1856,6 +1866,11 @@ class MainWindow(QMainWindow):
         self.enable_25d_checkbox.setChecked(
             bool(input_state.settings.get("enable_25d", False)) if input_state else False
         )
+        self.enable_setup_checkbox.setChecked(
+            bool(input_state.settings.get("enable_simulation_setup", False))
+            if input_state
+            else False
+        )
         self.enable_execution_checkbox.setChecked(
             bool(input_state.settings.get("enable_execution", False)) if input_state else False
         )
@@ -1879,6 +1894,11 @@ class MainWindow(QMainWindow):
             " | ".join(
                 [
                     f"2.5D {'enabled' if self.enable_25d_checkbox.isChecked() else 'disabled'}",
+                    (
+                        "Port & result setup enabled"
+                        if self.enable_setup_checkbox.isChecked()
+                        else "Port & result setup disabled"
+                    ),
                     (
                         "Simulator execution enabled"
                         if self.enable_execution_checkbox.isChecked()
@@ -2003,6 +2023,9 @@ class MainWindow(QMainWindow):
         input_state.settings["template"] = self.workflow_template_combo.currentData()
         input_state.settings["backend"] = self.backend_combo.currentData()
         input_state.settings["enable_25d"] = self.enable_25d_checkbox.isChecked()
+        input_state.settings["enable_simulation_setup"] = (
+            self.enable_setup_checkbox.isChecked()
+        )
         input_state.settings["enable_execution"] = requested_enable_execution
         input_state.settings["enable_parameter_update"] = (
             self.enable_update_checkbox.isChecked()
@@ -2714,6 +2737,7 @@ class MainWindow(QMainWindow):
             self.workflow_apply_button.setEnabled(False)
             self.workflow_template_combo.setEnabled(False)
             self.enable_25d_checkbox.setEnabled(False)
+            self.enable_setup_checkbox.setEnabled(False)
             self.backend_combo.setEnabled(False)
             self.enable_execution_checkbox.setEnabled(False)
             self.enable_update_checkbox.setEnabled(False)
@@ -2746,6 +2770,7 @@ class MainWindow(QMainWindow):
         )
         self.workflow_template_combo.setEnabled(not is_running and not config_locked)
         self.enable_25d_checkbox.setEnabled(not is_running and not config_locked)
+        self.enable_setup_checkbox.setEnabled(not is_running and not config_locked)
         self.backend_combo.setEnabled(
             not is_running
             and not config_locked

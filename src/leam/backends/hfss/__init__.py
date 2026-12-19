@@ -7,6 +7,7 @@ from .tools import (
     Model3DGenerator,
     ParameterGenerator,
     ParameterUpdater,
+    SimulationSetupGenerator,
     StrongDescriptionToSolids,
     WeakDescriptionToSolids,
 )
@@ -20,6 +21,7 @@ __all__ = [
     "Model3DGenerator",
     "ParameterGenerator",
     "ParameterUpdater",
+    "SimulationSetupGenerator",
     "StrongDescriptionToSolids",
     "WeakDescriptionToSolids",
 ]

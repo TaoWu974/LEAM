@@ -153,6 +153,8 @@ class DesktopWorkflowRunner:
             return self._run_model_2d(definition, session, run_dir)
         if step_type == "boolean":
             return self._run_boolean(definition, session, run_dir)
+        if step_type == "simulation_setup":
+            return self._run_simulation_setup(definition, session, run_dir)
         if step_type == "cst_project":
             return self._run_cst_project(definition, session, run_dir)
         if step_type == "parameter_update":
@@ -705,6 +707,67 @@ class DesktopWorkflowRunner:
             ],
         )
 
+    def _run_simulation_setup(
+        self,
+        definition: WorkflowStepDefinition,
+        session: WorkflowSession,
+        run_dir: str,
+    ) -> StepResult:
+        backend = self._backend(session)
+        if backend == "hfss":
+            from leam.backends.hfss.tools.simulation_setup import (
+                SimulationSetupGenerator,
+            )
+        else:
+            from leam.backends.cst.tools.simulation_setup import (
+                SimulationSetupGenerator,
+            )
+
+        description, image_paths, pdf_paths, prompt_files = self._collect_inputs(
+            definition, session
+        )
+        extension = "py" if backend == "hfss" else "bas"
+        generator = SimulationSetupGenerator(save_dir=run_dir)
+        generator.generate_setup(
+            description=description,
+            image_paths=image_paths,
+            additional_prompt_files=prompt_files,
+            pdf_paths=pdf_paths,
+            save_as=f"simulation_setup.{extension}",
+            result_templates_file=f"result_templates.{extension}",
+        )
+        setup_path = str(Path(run_dir) / f"simulation_setup.{extension}")
+        templates_path = str(Path(run_dir) / f"result_templates.{extension}")
+        setup_id = self._register_artifact(
+            session, definition.id, f"simulation_setup_{extension}", setup_path
+        )
+        templates_id = self._register_artifact(
+            session, definition.id, f"result_templates_{extension}", templates_path
+        )
+        return StepResult(
+            status="success",
+            artifact_ids=[setup_id, templates_id],
+            primary_artifact_id=setup_id,
+            preview_text=self._read_preview(setup_path),
+            logs=[
+                (
+                    "Generated HFSS port, boundary, setup, and result report scripts."
+                    if backend == "hfss"
+                    else "Generated CST port, solver, and result template macros."
+                ),
+                f"Run folder: {run_dir}",
+            ],
+        )
+
+    def _result_template_logs(self, templates_path: Optional[str]) -> list[str]:
+        """Explain that result templates need a solved project."""
+        if not templates_path or not self._has_code(templates_path):
+            return []
+        return [
+            "Result templates were not run because they need solved fields. "
+            f"Solve the project, then run: {templates_path}"
+        ]
+
     def _run_cst_project(
         self,
         definition: WorkflowStepDefinition,
@@ -722,6 +785,12 @@ class DesktopWorkflowRunner:
         model_3d_path = self._require_selected_artifact_path(session, definition.id, "model_3d_bas")
         boolean_path = self._require_selected_artifact_path(session, definition.id, "boolean_bas")
         model_2d_path = self._find_selected_artifact_path(session, definition.id, "model_2d_bas")
+        setup_path = self._find_selected_artifact_path(
+            session, definition.id, "simulation_setup_bas"
+        )
+        templates_path = self._find_selected_artifact_path(
+            session, definition.id, "result_templates_bas"
+        )
 
         runner_cls = _get_cst_runner_cls()
         runner = runner_cls(
@@ -736,6 +805,8 @@ class DesktopWorkflowRunner:
         if model_2d_path:
             tasks["2.5D Model"] = model_2d_path
         tasks["Boolean Operations"] = boolean_path
+        if setup_path:
+            tasks["Port & Simulation Setup"] = setup_path
         runner.set_history_tasks(tasks)
         project_path = str(Path(run_dir) / "antenna.cst")
         runner.create_project(
@@ -752,6 +823,7 @@ class DesktopWorkflowRunner:
             preview_text=project_path,
             logs=[
                 "Created a CST project from the selected macro artifacts.",
+                *self._result_template_logs(templates_path),
                 f"Run folder: {run_dir}",
             ],
         )
@@ -866,6 +938,12 @@ class DesktopWorkflowRunner:
         model_3d_path = self._require_selected_artifact_path(session, definition.id, "model_3d_py")
         boolean_path = self._require_selected_artifact_path(session, definition.id, "boolean_py")
         model_2d_path = self._find_selected_artifact_path(session, definition.id, "model_2d_py")
+        setup_path = self._find_selected_artifact_path(
+            session, definition.id, "simulation_setup_py"
+        )
+        templates_path = self._find_selected_artifact_path(
+            session, definition.id, "result_templates_py"
+        )
         project_path = str(Path(run_dir) / "antenna.aedt")
 
         from leam.backends.hfss.tools.hfss_runner import HfssRunner
@@ -883,6 +961,8 @@ class DesktopWorkflowRunner:
         if model_2d_path:
             tasks["2.5D Model"] = model_2d_path
         tasks["Boolean Operations"] = boolean_path
+        if setup_path:
+            tasks["Port & Simulation Setup"] = setup_path
         runner.set_build_tasks(tasks)
         runner.create_project(
             save_path=project_path,
@@ -897,6 +977,7 @@ class DesktopWorkflowRunner:
             preview_text=project_path,
             logs=[
                 "Created an HFSS project from the selected Python artifacts.",
+                *self._result_template_logs(templates_path),
                 f"Run folder: {run_dir}",
             ],
         )
@@ -942,6 +1023,19 @@ class DesktopWorkflowRunner:
                 f"Run folder: {run_dir}",
             ],
         )
+
+    @staticmethod
+    def _has_code(path: str) -> bool:
+        """Return whether a generated script holds more than comments."""
+        try:
+            text = Path(path).read_text(encoding="utf-8")
+        except OSError:
+            return False
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped and not stripped.startswith(("'", "#")):
+                return True
+        return False
 
     def _artifact_dir(self, session: WorkflowSession) -> str:
         target = Path(session.workspace_dir) / "artifacts"

@@ -138,6 +138,17 @@ Use `status: "ok"` and an empty issue list when acceptable:
 
 Warnings may be included, but only non-warning issues should block downstream regeneration.
 
+## Simulation Setup And Result Templates
+
+Return two scripts for the backend:
+
+- `simulation_setup.bas` (CST VBA) or `simulation_setup.py` (HFSS PyAEDT): units, frequency range, background/boundaries or air region plus radiation boundary, feed port(s), monitors or infinite sphere, and solver setup/sweep.
+- `result_templates.bas` (CST post-processing macro with `Sub Main`) or `result_templates.py` (HFSS far-field and antenna-parameter reports). Both run after the solve.
+
+HFSS S-parameter, VSWR, and impedance reports belong in `simulation_setup.py`.
+
+When both come from one generation, separate them with a line containing exactly `' === RESULT TEMPLATES ===` (CST) or `# === RESULT TEMPLATES ===` (HFSS). Everything before the marker is setup and everything after it is result templates. If no templates can be written reliably, `result_templates` holds only a comment.
+
 ## Dimensions
 
 Return JSON only:

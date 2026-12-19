@@ -14,7 +14,7 @@ Focus on:
 
 Ignore:
 
-- Air box, ports, monitors, boundaries, solver setup.
+- Air box, ports, monitors, boundaries, solver setup (these are reviewed in the Port & Result Setup step, not in `solids.json`).
 - Naming preferences when geometry is still correct.
 - Downstream modeling details not needed for `solids.json`.
 - Built-in materials: CST `Vacuum`/`PEC`, HFSS `vacuum`/`pec`.

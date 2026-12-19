@@ -17,6 +17,7 @@ from leam.config import (
 from leam.utils.path_utils import canonical_path_text
 
 _FALSE_GUARD_METHOD_PREFIXES = (
+    "assign_",
     "create_",
     "cover_",
     "duplicate_",
@@ -32,6 +33,7 @@ _FALSE_GUARD_METHOD_NAMES = {
     "fillet",
     "imprint",
     "intersect",
+    "lumped_port",
     "mirror",
     "move",
     "rotate",
@@ -41,6 +43,7 @@ _FALSE_GUARD_METHOD_NAMES = {
     "subtract",
     "subtract_blank",
     "unite",
+    "wave_port",
 }
 _SAFE_SCRIPT_BUILTINS = {
     "RuntimeError": RuntimeError,
@@ -65,6 +68,21 @@ _SAFE_SCRIPT_GLOBAL_NAMES = {
     "modeler",
 }
 _SAFE_DIRECT_CALL_NAMES = set(_SAFE_SCRIPT_BUILTINS)
+# The only PyAEDT properties a generated script may assign. Everything else is
+# rejected so that a script cannot replace methods or session settings.
+_ASSIGNABLE_ATTRIBUTE_NAMES = {
+    # Reports
+    "primary_sweep",
+    "secondary_sweep",
+    "variations",
+    # Geometry
+    "color",
+    "material_name",
+    "model_units",
+    "name",
+    "solve_inside",
+    "transparency",
+}
 _BLOCKED_NAME_PREFIX = "_"
 _POLYLINE_SEGMENT_IMPORT_MODULE = "ansys.aedt.core.modeler.cad.primitives"
 _POLYLINE_SEGMENT_IMPORT_NAME = "PolylineSegment"
@@ -453,6 +471,14 @@ class _HfssScriptValidator(ast.NodeVisitor):
                 node,
                 "Private or dunder attribute access is not allowed in HFSS runner scripts.",
             )
+        if (
+            isinstance(node.ctx, ast.Store)
+            and node.attr not in _ASSIGNABLE_ATTRIBUTE_NAMES
+        ):
+            self._reject(
+                node,
+                f"Assigning attribute `{node.attr}` is not allowed in HFSS runner scripts.",
+            )
         self.generic_visit(node)
 
     def visit_Name(self, node: ast.Name) -> None:
@@ -507,7 +533,7 @@ def _should_guard_false(method_name: str) -> bool:
 
 def _unwrap_proxy_value(value):
     if isinstance(value, _PyAEDTProxy):
-        return value.raw_target
+        return value._target
     if isinstance(value, list):
         return [_unwrap_proxy_value(item) for item in value]
     if isinstance(value, tuple):
@@ -558,10 +584,6 @@ class _PyAEDTProxy:
         self._path = path
         self._guard_false = guard_false
 
-    @property
-    def raw_target(self):
-        return self._target
-
     def __getattr__(self, name: str):
         attribute = getattr(self._target, name)
         return _wrap_proxy_value(
@@ -572,6 +594,17 @@ class _PyAEDTProxy:
             path=f"{self._path}.{name}",
             guard_false=_should_guard_false(name),
         )
+
+    def __setattr__(self, name: str, value) -> None:
+        if name.startswith("_"):
+            object.__setattr__(self, name, value)
+            return
+        if name not in _ASSIGNABLE_ATTRIBUTE_NAMES:
+            raise AttributeError(
+                f"Assigning `{self._path}.{name}` is not allowed in HFSS runner scripts."
+            )
+        # Without this, `obj.prop = value` would only change the proxy.
+        setattr(self._target, name, _unwrap_proxy_value(value))
 
     def __getitem__(self, key):
         value = self._target[_unwrap_proxy_value(key)]
@@ -595,7 +628,10 @@ class _PyAEDTProxy:
         return _wrap_proxy_value(result, f"{self._path}()")
 
     def __iter__(self):
-        return iter(self._target)
+        return (
+            _wrap_proxy_value(item, f"{self._path}[{index}]")
+            for index, item in enumerate(self._target)
+        )
 
     def __len__(self):
         return len(self._target)

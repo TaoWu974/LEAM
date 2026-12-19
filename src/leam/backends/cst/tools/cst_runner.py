@@ -127,6 +127,16 @@ class CstRunner:
         vba_code = self._read_vba_file(file_path)
         self.prj.schematic.execute_vba_code(self._ensure_sub_main(vba_code))
 
+    def run_post_processing(self, file_path: str) -> None:
+        """Run a post-processing macro on a solved project (experimental).
+
+        The macro runs in the 3D modeler, not through the schematic: there
+        `AddToTree` rejects "1D Results" paths. CST exposes this call only as a
+        private method (verified with CST Studio Suite 2025.5).
+        """
+        vba_code = self._read_vba_file(file_path)
+        self.prj.modeler._execute_vba_code(self._ensure_sub_main(vba_code))
+
     def run_history_tasks(self) -> None:
         """Execute all history tasks using AddToHistory."""
         for task, vba_file in self.history_tasks.items():

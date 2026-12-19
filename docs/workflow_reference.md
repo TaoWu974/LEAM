@@ -105,6 +105,7 @@ path is:
 6. `Dimensions`
 7. `3D Model`
 8. `Boolean Operations`
+9. `Port & Result Setup`
 
 ### Weak Description
 
@@ -119,6 +120,7 @@ For `weak_description`, LEAM inserts an extra bootstrap step:
 7. `Dimensions`
 8. `3D Model`
 9. `Boolean Operations`
+10. `Port & Result Setup`
 
 ### Optional 2.5D Branch
 
@@ -127,6 +129,49 @@ If `Enable 2.5D` is turned on in workspace setup, LEAM inserts:
 - `2.5D Model`
 
 This step runs after `3D Model` and before `Boolean Operations`.
+
+### Port & Result Setup
+
+`Port & Result Setup` is on by default for new workspaces. Turn it off in
+workspace setup for a geometry-only pipeline. Workspaces saved before this
+step existed keep it off until you enable it.
+
+The step runs after `Boolean Operations` and turns the finished geometry into
+a simulation-ready model:
+
+- feed port(s): a waveguide port for edge-fed microstrip/CPW lines, or a
+  discrete/lumped port for probe, gap, and monopole/dipole feeds, with the
+  port impedance from the description (50 ohm by default)
+- frequency range, units, background, and open/radiation boundaries
+  (an air region plus a radiation boundary for HFSS)
+- field monitors (CST farfield monitor) or the far-field infinite sphere (HFSS)
+- solver setup (CST time-domain solver; HFSS setup plus frequency sweep)
+- results: S11 (dB), VSWR, input impedance, gain, and efficiency. For gain versus
+  frequency, CST gets one farfield monitor per step and HFSS gets a discrete
+  sweep that saves radiated fields
+
+It produces two artifacts:
+
+- `simulation_setup.bas` / `simulation_setup.py`: ports, boundaries, monitors,
+  and solver setup
+- `result_templates.bas` / `result_templates.py`: a ready-made CST
+  post-processing macro, or the HFSS far-field reports
+
+Result templates are kept in a separate file because they need solved fields.
+Run them after the solver has finished:
+
+- CST: run `result_templates.bas` from the Macros menu. Alternatively, call
+  `CstRunner.run_post_processing(path)`, which is experimental because it uses a
+  private CST interface that other versions may not have. Curves appear under
+  `1D Results\LEAM`; the resonance and -10 dB bandwidth appear in the message
+  window. The macro covers port 1.
+- HFSS: run `result_templates.py` with `HfssRunner.set_parameter_tasks(...)` and
+  `apply_parameter_updates()` on the solved project. S-parameter reports are
+  already part of `simulation_setup.py`.
+
+When this step is enabled, `CST Project` / `HFSS Project` depend on it and run
+`simulation_setup` after `Boolean Operations`. They do not solve the project or
+run `result_templates`.
 
 ### Optional Execution Branch
 
@@ -267,6 +312,8 @@ Examples:
   backend-specific materials artifact
 - `Boolean Operations` defaults to the parameter artifact, `dimensions_json`,
   `3D Model`, and optionally `2.5D Model`
+- `Port & Result Setup` defaults to the parameter artifact, `solids_json`,
+  `dimensions_json`, and the boolean artifact
 
 If you manually change artifact selections in the UI, LEAM records that the
 selection was user-touched and stops resetting it to the default set on later
@@ -351,6 +398,10 @@ Typical artifact names include:
 - `model_2d.py`
 - `boolean.bas`
 - `boolean.py`
+- `simulation_setup.bas`
+- `simulation_setup.py`
+- `result_templates.bas`
+- `result_templates.py`
 - `parameter_update.bas`
 - `parameter_update.py`
 - `antenna.cst`
